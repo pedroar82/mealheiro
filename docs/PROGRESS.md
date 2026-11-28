@@ -184,3 +184,8 @@ Last updated: 23/11/2026. Read with `docs/SPEC.md` (requirements, data model, de
 - Fixed for native: SHA-256 for import dedupe keys (`src/lib/hash.native.ts`, expo-crypto; same hex as web).
 - New: Definições › Contas › Mudar palavra-passe; Movimentos search also finds receipt products (name or printed
   text) and ignores accents.
+- Web app hosted on EAS Hosting (production URL `https://<expo-account>-mealheiro.expo.app`): redeploy with
+  `npx expo export --platform web` then `npx eas-cli@latest deploy --prod`. It does not update itself like the iPhone
+  app. Supabase Auth sign-ups are disabled, so the public URL only lets the existing account in.
+- Next: the user tests on the iPhone — product search, password change, Criar regras, statement import (native
+  SHA-256), camera / QR. Open decisions from 26/11 still stand (the 6 model rules, EDP movements in Gás).
