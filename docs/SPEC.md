@@ -482,3 +482,21 @@ note when the period includes history without product detail.
   rule, most frequent first. Afterwards (new receipts, automatic categorisation, CGD import): product rule → shop rule
   (only for products with no category or a parent of the rule's category; the model's guess inside the rule's category
   is kept) → history → model. Between rules: the user's before the model's (origin 'ai'), then exact, then the longest.
+- 02/12/2026 — Análise has three tabs, all computed on the device from Explorar's data (no model, no new tables;
+  `src/lib/insights.ts`). Categories are compared at the second level ("Alimentação › Restaurantes").
+  **Mês**: month picker (as Início) — the bars end at the picked month when it falls outside them; end-of-month
+  forecast (current month: spent + fixed costs not paid yet + everyday spending per day of the 3 previous months, without
+  fixed costs and purchases over 150 €, × days left); "Fora do normal" (vs the average of the previous 12 months with
+  data and the same month last year; ≥ 20% and ≥ 15 €; a running month on the same days; hidden before day 8);
+  what-if −10/−20/−30% on the category card (average of the last 12 full months, effect on the savings rate);
+  small purchases (≤ 10 € per movement) by category with the yearly pace.
+  **Ano**: income/spending/saved/savings rate per year; months of a year; categories vs the same period of the
+  previous year; fixed costs ("Repete todos os meses", or the same shop/description in ≥ 3 of the last 6 months within
+  ±15% of its usual amount and ~1 movement a month; flags Novo / Subiu / Parou? after 60 days; annual payments not
+  detected); "Onde gasta": per shop (merchant; bank/Excel descriptions matched to a known merchant name, else their
+  description key) total, visits, average ticket, change — opens Explorar (param `loja`).
+  **Poupar** (receipts of the last 12 months, price per kg / l / piece / package): store comparison by generic product
+  (or "Mesma marca"), pairs of shops weighted by spend (pairs with < 3 products only under "Ver todas"), and the saving
+  if each product had been bought where it was cheapest; personal inflation (same product + brand, a 3-month window
+  1 or 2 years ago or at the start vs the last 3 months, weighted by spend); cheaper brands the user already bought.
+  Defaults agreed to be reviewed after use (thresholds, layout).

@@ -2,21 +2,32 @@ import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { AnoTab } from '@/components/analysis/ano';
+import { ForecastCard, SmallCard, UnusualCard, WhatIf } from '@/components/analysis/mes';
+import { PouparTab } from '@/components/analysis/poupar';
 import { CategoryExpenses } from '@/components/category-expenses';
+import { MonthSwitcher, useMonth, type Month } from '@/components/month-switcher';
 import { PairedBars } from '@/components/charts';
 import { PriceComparisonView } from '@/components/price-comparison';
 import { Screen } from '@/components/screen';
-import { Card, Chip, Muted } from '@/components/ui';
+import { Card, Chip, Muted, Segmented } from '@/components/ui';
 import { chartColors, colors, radius, space } from '@/constants/theme';
 import { focus, lastMonths, monthly, monthRoots, mostRepeated, priceHistory, productKey as keyOfLine, topProducts, type Income, type TopMode } from '@/lib/analysis';
 import { categoryPath, rootOf } from '@/lib/categories';
 import { EVER_FROM, loadExploreData, productLabel, subtree } from '@/lib/explore';
 import { MONTHS, MONTHS_SHORT, formatEUR, monthEnd, todayISO } from '@/lib/format';
 import { fetchAll } from '@/lib/import-io';
+import { movements } from '@/lib/insights';
 import { useCategories } from '@/lib/queries';
 import { supabase } from '@/lib/supabase';
 
 const SPANS = [3, 6, 12] as const;
+type Tab = 'mes' | 'ano' | 'poupar';
+const TABS: { value: Tab; label: string }[] = [
+  { value: 'mes', label: 'Mês' },
+  { value: 'ano', label: 'Ano' },
+  { value: 'poupar', label: 'Poupar' },
+];
 const TOP_MODES: { value: TopMode; label: string }[] = [
   { value: 'count', label: 'Mais comprados' },
   { value: 'spent', label: 'Mais gasto' },
@@ -27,8 +38,13 @@ export default function Analise() {
   const { index } = useCategories();
   const today = todayISO();
   const [span, setSpan] = useState<(typeof SPANS)[number]>(6);
-  const months = useMemo(() => lastMonths(today, span), [today, span]);
-  const [month, setMonth] = useState(months[months.length - 1]);
+  const [tab, setTab] = useState<Tab>('mes');
+  const current = today.slice(0, 7);
+  const month = useMonth();
+  const selMonth = `${month.year}-${String(month.month0 + 1).padStart(2, '0')}`;
+  // the bars end at `end`; it only moves when the picked month falls outside them
+  const [end, setEnd] = useState(current);
+  const months = useMemo(() => lastMonths(`${end}-01`, span), [end, span]);
   const [rootPick, setRootPick] = useState<string | null | undefined>(undefined); // undefined = biggest
   const [productPick, setProductPick] = useState<string | null>(null);
   const [topMode, setTopMode] = useState<TopMode>('count');
@@ -37,16 +53,16 @@ export default function Analise() {
   // same cache entry as Explorar › Desde sempre: everything is aggregated on the device
   const data = useQuery({ queryKey: ['explore', EVER_FROM, today], queryFn: () => loadExploreData(EVER_FROM, today), staleTime: 60_000 });
   const incomes = useQuery({
-    queryKey: ['incomes', months[0]],
+    queryKey: ['incomes', 'ever'],
     queryFn: () =>
       fetchAll<Income>((a, b) =>
-        supabase.from('transactions').select('date, amount_cents').eq('kind', 'income').gte('date', `${months[0]}-01`).order('date').order('id').range(a, b),
+        supabase.from('transactions').select('date, amount_cents').eq('kind', 'income').order('date').order('id').range(a, b),
       ),
     staleTime: 60_000,
   });
 
   const d = data.data;
-  const selMonth = months.includes(month) ? month : months[months.length - 1];
+  const txs = useMemo(() => (d ? movements(d) : []), [d]);
   const prevMonth = lastMonths(`${selMonth}-01`, 2)[0];
 
   const rows = useMemo(() => (d && incomes.data ? monthly(d, incomes.data, months) : []), [d, incomes.data, months]);
@@ -80,6 +96,26 @@ export default function Analise() {
   }, [d, productKey]);
   const prices = useMemo(() => (d && productKey ? priceHistory(d, productKey) : null), [d, productKey]);
 
+  const pick = (next: Month | ((prev: Month) => Month)) => {
+    const m = typeof next === 'function' ? next({ year: month.year, month0: month.month0 }) : next;
+    const key = `${m.year}-${String(m.month0 + 1).padStart(2, '0')}`;
+    month.setMonth(m);
+    if (!months.includes(key)) setEnd(key);
+    setRootPick(undefined);
+    setProductPick(null);
+    setSubPick(null);
+  };
+  const switcher = {
+    ...month,
+    setMonth: pick,
+    shift: (delta: number) => {
+      const d = new Date(month.year, month.month0 + delta, 1);
+      pick({ year: d.getFullYear(), month0: d.getMonth() });
+    },
+  };
+  const pickKey = (k: string) => pick({ year: Number(k.slice(0, 4)), month0: Number(k.slice(5, 7)) - 1 });
+  const endLabel = end === current ? '' : ` (até ${MONTHS[Number(end.slice(5, 7)) - 1]} ${end.slice(0, 4)})`;
+
   const saved = rows.reduce((s, r) => s + r.income - r.expense, 0);
   const monthName = MONTHS[Number(selMonth.slice(5, 7)) - 1];
   const prevName = running ? `1–${prevLastDay} ${MONTHS_SHORT[prevM0]}` : MONTHS[prevM0];
@@ -90,14 +126,20 @@ export default function Analise() {
 
   return (
     <Screen title="Análise">
-      <View style={styles.chips}>
-        {SPANS.map((n) => (
-          <Chip key={n} label={`Últimos ${n} meses`} selected={span === n} onPress={() => setSpan(n)} />
-        ))}
-      </View>
-
+      <Segmented options={TABS} value={tab} onChange={setTab} />
       {loading && <ActivityIndicator />}
       {error && <Text style={styles.error}>{error.message}</Text>}
+      {d && incomes.data && tab === 'ano' && <AnoTab d={d} incomes={incomes.data} index={index} txs={txs} today={today} />}
+      {d && tab === 'poupar' && <PouparTab d={d} today={today} />}
+
+      {tab === 'mes' && (
+      <>
+      <MonthSwitcher {...switcher} />
+      <View style={styles.chips}>
+        {SPANS.map((n) => (
+          <Chip key={n} label={end === current ? `Últimos ${n} meses` : `${n} meses`} selected={span === n} onPress={() => setSpan(n)} />
+        ))}
+      </View>
 
       {d && incomes.data && (
         <>
@@ -106,7 +148,7 @@ export default function Analise() {
               <View style={{ flex: 1 }}>
                 <Text style={styles.cardTitle}>Receitas vs despesas</Text>
                 <Muted>
-                  {saved >= 0 ? `Poupou ${formatEUR(saved)}` : `Gastou mais ${formatEUR(-saved)} do que recebeu`} em {span} meses
+                  {saved >= 0 ? `Poupou ${formatEUR(saved)}` : `Gastou mais ${formatEUR(-saved)} do que recebeu`} em {span} meses{endLabel}
                 </Muted>
               </View>
               <View style={{ gap: 4 }}>
@@ -117,7 +159,7 @@ export default function Analise() {
             <PairedBars
               pairs={rows.map((r) => ({ key: r.key, label: r.label, a: r.income, b: r.expense }))}
               selected={selMonth}
-              onSelect={(k) => (setMonth(k), setRootPick(undefined), setProductPick(null), setSubPick(null))}
+              onSelect={pickKey}
               labels={['receitas', 'despesas']}
               label="Receitas e despesas por mês"
             />
@@ -127,6 +169,9 @@ export default function Analise() {
               </Text>
             )}
           </Card>
+
+          {selMonth === current && <ForecastCard txs={txs} today={today} />}
+          <UnusualCard d={d} index={index} month={selMonth} today={today} onPrevious={() => switcher.shift(-1)} />
 
           <Card>
             {roots.length === 0 ? (
@@ -194,11 +239,21 @@ export default function Analise() {
                         ))}
                       </View>
                     )}
+                    <WhatIf
+                      d={d}
+                      index={index}
+                      incomes={incomes.data}
+                      rootId={rootKey ?? null}
+                      rootLabel={roots.find((r) => r.key === (rootKey ?? 'none'))?.label ?? ''}
+                      today={today}
+                    />
                   </>
                 )}
               </>
             )}
           </Card>
+
+          <SmallCard txs={txs} index={index} month={selMonth} />
 
           <Card>
             <Text style={styles.cardTitle}>Produtos em {monthName}</Text>
@@ -236,6 +291,8 @@ export default function Analise() {
             <PriceComparisonView prices={prices} name={productName ?? 'produto'} />
           </Card>
         </>
+      )}
+      </>
       )}
     </Screen>
   );

@@ -189,3 +189,8 @@ Last updated: 23/11/2026. Read with `docs/SPEC.md` (requirements, data model, de
   app. Supabase Auth sign-ups are disabled, so the public URL only lets the existing account in.
 - Next: the user tests on the iPhone — product search, password change, Criar regras, statement import (native
   SHA-256), camera / QR. Open decisions from 26/11 still stand (the 6 model rules, EDP movements in Gás).
+- 02/12/2026 Análise month picker (awaiting test): `MonthSwitcher` (same as Início) above the span chips; arrows/grid reach any
+  month; the bars end at the picked month when it falls outside them (chips then read "N meses", total says "até <mês>").
+- 02/12/2026 Análise tabs Mês / Ano / Poupar (awaiting test; SPEC §11 02/12): `src/lib/insights.ts`,
+  `src/components/analysis/{mes,ano,poupar,shared}.tsx`, Explorar `loja` param, `TxInfo.recurring`. Checked on the web
+  with real data. Defaults (10 € small, 20%/15 €, 150 € one-off, 3 common products) pending the user's review.

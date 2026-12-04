@@ -47,15 +47,20 @@ export default function Explorar() {
   const [toText, setToText] = useState('');
   const [breakdown, setBreakdown] = useState<Breakdown>('category');
 
-  // opened from the Início chart with a category and period: apply them once per new link
-  const params = useLocalSearchParams<{ categoria?: string; de?: string; ate?: string }>();
-  const link = params.categoria ? `${params.categoria}|${params.de ?? ''}|${params.ate ?? ''}` : null;
+  // opened from Início (category) or Análise › Ano (shop) with a period: apply them once per new link
+  const params = useLocalSearchParams<{ categoria?: string; loja?: string; de?: string; ate?: string }>();
+  const link = params.categoria || params.loja ? `${params.categoria ?? ''}|${params.loja ?? ''}|${params.de ?? ''}|${params.ate ?? ''}` : null;
   const [applied, setApplied] = useState<string | null>(null);
   if (link && link !== applied) {
     setApplied(link);
-    setKind('category');
-    setGroupId(null);
-    setCategoryId(params.categoria!);
+    if (params.loja) {
+      setKind('shop');
+      setText(params.loja);
+    } else {
+      setKind('category');
+      setGroupId(null);
+      setCategoryId(params.categoria!);
+    }
     if (params.de && params.ate) {
       setPeriodKey('custom');
       setFromText(formatDate(params.de));

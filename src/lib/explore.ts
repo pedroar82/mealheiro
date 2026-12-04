@@ -9,7 +9,7 @@ import { BASIS_LABEL, loadProducts, mainBasis, unitPrice, type PackUnit, type Pr
 import { supabase } from '@/lib/supabase';
 
 export type Fact = { date: string; amount_cents: number; category_id: string | null; merchant_id: string | null; store_id: string | null; source: string; transaction_id: string };
-export type TxInfo = { id: string; description: string | null };
+export type TxInfo = { id: string; description: string | null; recurring?: boolean };
 export type Store = { id: string; name: string; locality: string | null; merchant_id: string };
 export type Merchant = { id: string; name: string };
 export type Line = {
@@ -65,7 +65,7 @@ export async function loadExploreData(from: string, to: string): Promise<Explore
         .range(a, b),
     ),
     fetchAll<TxInfo>((a, b) =>
-      supabase.from('transactions').select('id, description').in('kind', ['expense', 'refund']).gte('date', from).lte('date', to).order('id').range(a, b),
+      supabase.from('transactions').select('id, description, recurring').in('kind', ['expense', 'refund']).gte('date', from).lte('date', to).order('id').range(a, b),
     ),
     fetchAll<Store>((a, b) => supabase.from('stores').select('id, name, locality, merchant_id').order('id').range(a, b)),
     fetchAll<Merchant>((a, b) => supabase.from('merchants').select('id, name').order('id').range(a, b)),
