@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { ExpensePaybacks } from '@/components/payback-card';
 import { SharedCard } from '@/components/shared-card';
 import { CategoryPicker } from '@/components/category-picker';
 import { ProductPicker } from '@/components/product-picker';
@@ -106,6 +107,7 @@ export default function EditMovimento() {
           </Card>
         )}
         <SharedCard tx={tx.data} />
+        {tx.data.kind === 'expense' && <ExpensePaybacks tx={tx.data} />}
 
         {(save.error || del.error) && <Text style={styles.error}>{(save.error ?? del.error)!.message}</Text>}
 

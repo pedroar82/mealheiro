@@ -4,7 +4,7 @@
 import type { CategoryIndex } from '@/lib/categories';
 import type { SplitMode, Transaction } from '@/lib/types';
 
-type Part = Pick<Transaction, 'amount_cents' | 'share_pct'> & Partial<Pick<Transaction, 'split_people' | 'my_cents'>>;
+type Part = Pick<Transaction, 'amount_cents' | 'share_pct'> & Partial<Pick<Transaction, 'split_people' | 'my_cents' | 'paid_back_cents'>>;
 
 /** What the expense costs the user: a split bill's part, else share_pct of what was paid (null share = all of it). */
 export const myShare = (t: Part) =>
@@ -17,8 +17,16 @@ export const isSplit = (t: Partial<Pick<Transaction, 'split_people'>>) => t.spli
 /** The user's half of a bill the flatmate paid (created by the flat-bills import): already a half, never split again. */
 export const isHalfOfTheirs = (t: Pick<Transaction, 'external_key'>) => !!t.external_key?.startsWith('shared:');
 
-/** Spending that counts for the user: a "half of theirs" row is already the user's part. */
-export const myCost = (t: Part & Pick<Transaction, 'external_key'>) => (isHalfOfTheirs(t) ? t.amount_cents : myShare(t));
+/**
+ * Spending that counts for the user: a "half of theirs" row is already the user's part; acertos de contas received
+ * for the expense (paid_back_cents, decision 08/12/2026) are taken off.
+ */
+export const myCost = (t: Part & Pick<Transaction, 'external_key'>) =>
+  (isHalfOfTheirs(t) ? t.amount_cents : myShare(t)) - (t.paid_back_cents ?? 0);
+
+/** Expenses an acerto de contas can be linked to: not already a part (split, shared 50%, flatmate's half). */
+export const canBePaidBack = (t: Pick<Transaction, 'kind' | 'share_pct' | 'split_people' | 'external_key'>) =>
+  t.kind === 'expense' && !isSplit(t) && !isShared(t) && !isHalfOfTheirs(t);
 
 /**
  * The user's part of a split bill, as the database computes it (`split_my_cents`): equal → amount ÷ N;

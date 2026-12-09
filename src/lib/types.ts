@@ -38,6 +38,10 @@ export type Transaction = {
   split_mode: SplitMode | null;
   my_cents: number | null; // user's part of a split bill (kept by a database trigger, read-only here)
   external_key?: string | null; // 'shared:…' = the user's half of a bill the flatmate paid
+  payback_of_id?: string | null; // payback: the expense this acerto pays back (null = not linked)
+  payback_cents?: number | null; // payback: how much of it is discounted from that expense
+  paid_back_cents?: number | null; // expense: sum of the acertos linked to it (kept by a database trigger, read-only)
+  acerto?: boolean; // expense: the user paying someone their part of a bill that person paid
   created_at: string;
 };
 

@@ -42,7 +42,7 @@ type Final =
   | { status: 'linked'; txId: string }
   | { status: 'ignored' }
   | { status: 'payback' } // acerto de contas: a friend's part of a split bill (neither income nor spending)
-  | { status: 'created'; kind: CategoryKind; key: string };
+  | { status: 'created'; kind: CategoryKind; key: string; acerto?: boolean }; // acerto: MB Way paying a friend my part
 
 type Done = Record<string, number>;
 
@@ -92,7 +92,7 @@ export default function ImportarExtrato() {
 
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [links, setLinks] = useState<Record<number, string>>({});
-  const [mbway, setMbway] = useState<Record<number, 'expense' | 'ignore'>>({});
+  const [mbway, setMbway] = useState<Record<number, 'expense' | 'acerto' | 'ignore'>>({});
   const [payback, setPayback] = useState<Record<number, 'income' | 'payback'>>({});
   const [notRefund, setNotRefund] = useState<Record<number, boolean>>({});
   const [cats, setCats] = useState<Record<string, string | null>>({});
@@ -114,7 +114,7 @@ export default function ImportarExtrato() {
         case 'cash': return { status: 'cash_withdrawal' };
         case 'refund': return notRefund[i] ? created : { status: 'refund' };
         case 'link': return links[i] && links[i] !== 'new' ? { status: 'linked', txId: links[i] } : created;
-        case 'mbway': return mbway[i] === 'ignore' ? { status: 'ignored' } : created;
+        case 'mbway': return mbway[i] === 'ignore' ? { status: 'ignored' } : mbway[i] === 'acerto' ? { ...created, acerto: true } : created;
         case 'payback_maybe': return paybackChoice(p, payback[i]) === 'payback' ? { status: 'payback' } : created;
         case 'create': return created;
       }
@@ -231,11 +231,12 @@ export default function ImportarExtrato() {
         description: lines[i].description,
         source: 'bank_csv',
         external_key: `bank:${fps[i]}`,
+        acerto: false, // every row carries the same columns (a bulk upsert sends null for missing ones)
       });
 
       const first: { i: number; row: Record<string, unknown> }[] = [];
       finals.forEach((f, i) => {
-        if (f.status === 'created') first.push({ i, row: { ...base(i), kind: f.kind, category_id: categoryOf(f.kind, f.key) } });
+        if (f.status === 'created') first.push({ i, row: { ...base(i), kind: f.kind, category_id: categoryOf(f.kind, f.key), acerto: !!f.acerto } });
         if (f.status === 'payback') first.push({ i, row: { ...base(i), kind: 'payback', category_id: null } });
         if (f.status === 'cash_withdrawal') first.push({ i, row: { ...base(i), kind: 'transfer', to_account_id: cash.id, category_id: null } });
         if (f.status === 'linked') txFor.set(i, f.txId);
@@ -435,9 +436,10 @@ export default function ImportarExtrato() {
                     return (
                       <View key={i} style={styles.item}>
                         <LineHead l={loaded.lines[i]} />
-                        <Muted>MB Way para uma pessoa: foi um pagamento (despesa) ou uma transferência que não conta como gasto?</Muted>
+                        <Muted>MB Way para uma pessoa: foi um pagamento (despesa), a sua parte de uma conta que essa pessoa pagou (acerto de contas, conta como gasto) ou uma transferência que não conta?</Muted>
                         <View style={styles.chips}>
-                          <Chip label="Despesa" selected={mbway[i] !== 'ignore'} onPress={() => setMbway((s) => ({ ...s, [i]: 'expense' }))} />
+                          <Chip label="Despesa" selected={!mbway[i] || mbway[i] === 'expense'} onPress={() => setMbway((s) => ({ ...s, [i]: 'expense' }))} />
+                          <Chip label="Acerto de contas (paguei a minha parte)" selected={mbway[i] === 'acerto'} onPress={() => setMbway((s) => ({ ...s, [i]: 'acerto' }))} />
                           <Chip label="Não é gasto (ignorar)" selected={mbway[i] === 'ignore'} onPress={() => setMbway((s) => ({ ...s, [i]: 'ignore' }))} />
                         </View>
                       </View>
@@ -452,7 +454,8 @@ export default function ImportarExtrato() {
                         <Muted>
                           {p.splitBill
                             ? `${what}. Pode ser a parte de alguém da conta dividida ${p.splitBill}: nesse caso é um acerto de contas, não receita.`
-                            : `${what}: é uma receita, ou alguém a pagar a parte de uma conta dividida (acerto de contas, não conta como receita)?`}
+                            : `${what}: é uma receita, ou alguém a pagar a parte de uma conta (acerto de contas, não conta como receita)?`}
+                          {choice === 'payback' && ' Depois de importar, abra o movimento para escolher a despesa onde descontar o acerto.'}
                         </Muted>
                         <View style={styles.chips}>
                           <Chip label="Receita" selected={choice === 'income'} onPress={() => setPayback((s) => ({ ...s, [i]: 'income' }))} />

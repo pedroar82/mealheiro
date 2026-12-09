@@ -500,3 +500,11 @@ note when the period includes history without product detail.
   if each product had been bought where it was cheapest; personal inflation (same product + brand, a 3-month window
   1 or 2 years ago or at the start vs the last 3 months, weighted by spend); cheaper brands the user already bought.
   Defaults agreed to be reviewed after use (thresholds, layout).
+- 08/12/2026 — Acerto de contas linked to an expense. Received (`payback`): on the movement screen the user picks the
+  expense it pays back (60 days before to 7 days after; split, 50% shared and "half of theirs" expenses are not offered,
+  they already count only the user's part) and the amount to discount (default: the whole acerto, at most what the
+  expense still counts). The expense then counts what's left, in its own month and category (`paid_back_cents`, kept
+  by a trigger; `spend_facts` subtracts it). An unlinked acerto is neither income nor spending, as before. Paid
+  (`transactions.acerto` on an expense): the user's part of a bill someone else paid, e.g. an MB Way to a friend; it's
+  a normal expense in its category, only labelled. The CGD import offers it for outgoing MB Way. One acerto → one
+  expense (several expenses per acerto left out). Migration `20261208000000_payback_link.sql`.

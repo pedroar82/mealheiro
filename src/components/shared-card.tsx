@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { StyleSheet, Switch, Text, View } from 'react-native';
 
+import { PaybackLink } from '@/components/payback-card';
 import { Button, Card, Muted } from '@/components/ui';
 import { colors, space } from '@/constants/theme';
 import { formatEUR } from '@/lib/format';
@@ -41,6 +42,8 @@ export function SharedCard({ tx }: { tx: Transaction }) {
       </Card>
     );
   }
+  // acertos received already discount it: a 50% split on top would count them twice
+  if (tx.kind === 'expense' && (tx.paid_back_cents ?? 0) > 0) return null;
   if (tx.kind === 'expense' && isSplit(tx)) return null; // a split bill: "Dividir a conta" in the form instead
   if (tx.kind === 'expense') {
     const shared = isShared(tx);
@@ -66,24 +69,7 @@ export function SharedCard({ tx }: { tx: Transaction }) {
       </Card>
     );
   }
-  if (tx.kind === 'payback') {
-    return (
-      <Card>
-        <Text style={styles.label}>Acerto de contas</Text>
-        <Muted>
-          Alguém a devolver a parte dele de uma conta que pagou (ex.: um jantar dividido). Não conta como receita: nos seus
-          gastos já só conta a sua parte.
-        </Muted>
-        <Button
-          label="Afinal é uma receita"
-          variant="secondary"
-          busy={update.isPending}
-          onPress={() => update.mutate({ kind: 'income' })}
-        />
-        {update.error && <Text style={styles.error}>{update.error.message}</Text>}
-      </Card>
-    );
-  }
+  if (tx.kind === 'payback') return <PaybackLink tx={tx} />;
   if (tx.kind === 'income') {
     return (
       <Card>

@@ -17,11 +17,14 @@ export function TransactionRow({ tx, index, accounts }: { tx: Transaction; index
   const half = tx.kind === 'expense' && isHalfOfTheirs(tx); // already the user's half of a bill the flatmate paid
   const split = tx.kind === 'expense' && isSplit(tx);
   const shared = tx.kind === 'expense' && (isShared(tx) || half || split);
+  const paidBack = tx.kind === 'expense' && (tx.paid_back_cents ?? 0) > 0; // acertos de contas received discount it
   const title = tx.description || (tx.category_id ? index.byId.get(tx.category_id)?.name : null) || (income ? 'Receita' : 'Despesa');
   const account = accounts?.find((a) => a.id === tx.account_id)?.name;
   const subtitle = [
-    transfer ? 'Transferência' : refund ? 'Reembolso' : settlement ? 'Acerto da casa (não conta)' : payback ? 'Acerto de contas (não conta)' : categoryPath(index, tx.category_id),
+    transfer ? 'Transferência' : refund ? 'Reembolso' : settlement ? 'Acerto da casa (não conta)' : payback ? (tx.payback_of_id ? 'Acerto de contas (desconta na despesa)' : 'Acerto de contas (não conta)') : categoryPath(index, tx.category_id),
     half ? 'a sua metade' : split ? `pagou ${formatEUR(tx.amount_cents)} ÷ ${tx.split_people}` : shared ? `pagou ${formatEUR(tx.amount_cents)}` : null,
+    paidBack ? `pagou ${formatEUR(tx.amount_cents)} − acertos ${formatEUR(tx.paid_back_cents!)}` : null,
+    tx.kind === 'expense' && tx.acerto ? 'acerto de contas' : null,
     account,
   ]
     .filter(Boolean)

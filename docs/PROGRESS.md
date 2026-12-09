@@ -194,3 +194,7 @@ Last updated: 23/11/2026. Read with `docs/SPEC.md` (requirements, data model, de
 - 02/12/2026 Análise tabs Mês / Ano / Poupar (awaiting test; SPEC §11 02/12): `src/lib/insights.ts`,
   `src/components/analysis/{mes,ano,poupar,shared}.tsx`, Explorar `loja` param, `TxInfo.recurring`. Checked on the web
   with real data. Defaults (10 € small, 20%/15 €, 150 € one-off, 3 common products) pending the user's review.
+- 08/12/2026 Acerto de contas linked to an expense (awaiting test + migration `20261208000000_payback_link.sql`; SPEC §11
+  08/12): `src/components/payback-card.tsx` (`PaybackLink` on a payback: pick the expense + amount; `ExpensePaybacks`
+  on an expense: acertos received + "paguei a minha parte" switch); `myCost` subtracts `paid_back_cents`; rows show
+  "pagou X − acertos Y"; CGD import: outgoing MB Way has "Acerto de contas (paguei a minha parte)".
