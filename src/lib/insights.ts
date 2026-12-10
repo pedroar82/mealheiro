@@ -114,12 +114,28 @@ export function unusual(d: ExploreData, idx: CategoryIndex, month: string, today
   const first = firstMonth(d.facts.map((f) => f.date));
   if (first === null) return [];
   const day = month === today.slice(0, 7) ? Number(today.slice(8, 10)) : 31;
+  const inWindow = (date: string) => {
+    const i = mIdx(date);
+    return i >= m - 12 && i <= m && Number(date.slice(8, 10)) <= day;
+  };
+  // A main category with spending tagged on it directly (e.g. Excel history in "Alimentação", while bank and receipt
+  // movements go to Supermercado, Restaurantes…) is compared as a whole: split, its "direct" row would compare
+  // old-style tagging with new-style (0 € this month against the Excel average) and the subcategories the reverse.
+  const whole = new Set<string>();
+  for (const f of d.facts) {
+    const root = rootOf(idx, f.category_id);
+    if (root && root === f.category_id && f.amount_cents !== 0 && inWindow(f.date)) whole.add(root);
+  }
+  const group = (cat: string | null) => {
+    const root = rootOf(idx, cat);
+    return root && whole.has(root) ? { key: root, label: categoryPath(idx, root), id: root } : level2(idx, cat);
+  };
   const sums = new Map<string, Map<number, number>>();
   const info = new Map<string, ReturnType<typeof level2>>();
   for (const f of d.facts) {
+    if (!inWindow(f.date)) continue;
     const i = mIdx(f.date);
-    if (i < m - 12 || i > m || Number(f.date.slice(8, 10)) > day) continue;
-    const c = level2(idx, f.category_id);
+    const c = group(f.category_id);
     info.set(c.key, c);
     const s = sums.get(c.key) ?? new Map<number, number>();
     add(s, i, f.amount_cents);
