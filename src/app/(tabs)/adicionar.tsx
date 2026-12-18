@@ -51,9 +51,9 @@ export default function Adicionar() {
           key={formKey}
           submitLabel="Guardar"
           busy={save.isPending}
-          onSubmit={(input) =>
+          onSubmit={(input, place) =>
             save.mutate(
-              { input },
+              { input, place },
               {
                 onSuccess: () => {
                   setSaved(`${input.kind === 'income' ? 'Receita' : 'Despesa'} de ${formatEUR(input.amount_cents)} guardada.`);

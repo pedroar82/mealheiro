@@ -4,7 +4,7 @@ import { useMemo } from 'react';
 import { fetchAll } from '@/lib/import-io';
 import { indexCategories } from '@/lib/categories';
 import { setTextGrouping, type PackUnit } from '@/lib/products';
-import { linePattern } from '@/lib/receipt';
+import { linePattern, resolvePlace, type Place } from '@/lib/receipt';
 import { supabase } from '@/lib/supabase';
 import type { Account, Category, CategoryGroup, SpendFact, Transaction, TransactionInput } from '@/lib/types';
 
@@ -159,9 +159,11 @@ function useInvalidateMovements() {
 export function useSaveTransaction() {
   const invalidate = useInvalidateMovements();
   return useMutation({
-    mutationFn: async ({ id, input }: { id?: string; input: TransactionInput }) => {
-      if (id) return unwrap(supabase.from('transactions').update(input).eq('id', id).select('id').single());
-      return unwrap(supabase.from('transactions').insert({ ...input, source: 'manual' }).select('id').single());
+    mutationFn: async ({ id, input, place }: { id?: string; input: TransactionInput; place?: Place }) => {
+      // place given (the form's shop fields): link the movement to that merchant/store, created if new
+      const row = place ? { ...input, ...(await resolvePlace(place).then((r) => ({ merchant_id: r.merchantId, store_id: r.storeId }))) } : input;
+      if (id) return unwrap(supabase.from('transactions').update(row).eq('id', id).select('id').single());
+      return unwrap(supabase.from('transactions').insert({ ...row, source: 'manual' }).select('id').single());
     },
     onSuccess: invalidate,
   });

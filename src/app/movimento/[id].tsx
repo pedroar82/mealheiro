@@ -52,7 +52,7 @@ export default function EditMovimento() {
   const store = useQuery({
     queryKey: ['store', t?.store_id],
     enabled: !!t?.store_id,
-    queryFn: async () => (await supabase.from('stores').select('name, locality').eq('id', t!.store_id!).single()).data as { name: string; locality: string | null } | null,
+    queryFn: async () => (await supabase.from('stores').select('name, locality, address').eq('id', t!.store_id!).single()).data as { name: string; locality: string | null; address: string | null } | null,
   });
   // the company behind the shop (e.g. the Lda that runs a restaurant): kept, shown as secondary information
   const merchant = useQuery({
@@ -74,7 +74,7 @@ export default function EditMovimento() {
     }
   };
 
-  if (tx.isLoading) return <ActivityIndicator style={{ marginTop: space.xl }} />;
+  if (tx.isLoading || store.isLoading || merchant.isLoading) return <ActivityIndicator style={{ marginTop: space.xl }} />;
   if (!tx.data) return <Text style={styles.error}>Movimento não encontrado.</Text>;
 
   const editable = tx.data.kind === 'expense' || tx.data.kind === 'income';
@@ -115,10 +115,25 @@ export default function EditMovimento() {
           <Card>
             <TransactionForm
               initial={tx.data}
+              initialPlace={{
+                merchantName: merchant.data?.name ?? '',
+                nif: merchant.data?.nif ?? null,
+                storeName: store.data?.name ?? null,
+                locality: store.data?.locality ?? null,
+                address: store.data?.address ?? null,
+              }}
               lines={lines.data}
               submitLabel="Guardar alterações"
               busy={save.isPending}
-              onSubmit={(input) => save.mutate({ id, input }, { onSuccess: () => router.back() })}
+              onSubmit={(input, place) =>
+                save.mutate({ id, input, place }, {
+                  onSuccess: () => {
+                    qc.invalidateQueries({ queryKey: ['store'] });
+                    qc.invalidateQueries({ queryKey: ['merchant'] });
+                    router.back();
+                  },
+                })
+              }
             />
           </Card>
         ) : (

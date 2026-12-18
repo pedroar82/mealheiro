@@ -50,7 +50,7 @@ export type SplitMode = 'equal' | 'consumed';
 
 export type TransactionInput = Pick<
   Transaction,
-  'kind' | 'date' | 'amount_cents' | 'account_id' | 'category_id' | 'description' | 'recurring' | 'split_people' | 'split_mode'
+  'kind' | 'date' | 'time' | 'amount_cents' | 'account_id' | 'category_id' | 'description' | 'recurring' | 'split_people' | 'split_mode'
 >;
 
 export type SpendFact = { date: string; amount_cents: number; category_id: string | null };

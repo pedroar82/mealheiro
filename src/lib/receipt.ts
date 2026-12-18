@@ -248,6 +248,45 @@ async function must<T = Row>(p: Result): Promise<T> {
   return data as T;
 }
 
+/** Where a purchase was made: the company (merchant) and, optionally, the shop (store) with its town and address. */
+export type Place = {
+  merchantName: string;
+  nif: string | null;
+  storeName: string | null;
+  address: string | null;
+  locality: string | null;
+};
+
+/**
+ * Finds or creates the merchant (by NIF, else by name, ignoring case) and its store.
+ * A store's address/locality are only written when given, so leaving them blank never erases known values.
+ */
+export async function resolvePlace(p: Place): Promise<{ merchantId: string | null; storeId: string | null }> {
+  const name = p.merchantName.trim();
+  const nif = p.nif?.replace(/\s/g, '') || null;
+  if (!nif && !name) return { merchantId: null, storeId: null };
+  const q = supabase.from('merchants').select('id').limit(1);
+  const found = await must<Row[]>(nif ? q.eq('nif', nif) : q.ilike('name', name.replace(/[\\%_]/g, '\\$&')));
+  const merchantId =
+    found[0]?.id ?? (await must(supabase.from('merchants').insert({ name: name || `NIF ${nif}`, nif }).select('id').single())).id;
+
+  const storeName = p.storeName?.trim();
+  if (!storeName) return { merchantId, storeId: null };
+  const address = p.address?.trim();
+  const locality = p.locality?.trim();
+  const store = await must(
+    supabase
+      .from('stores')
+      .upsert(
+        { merchant_id: merchantId, name: storeName, ...(address && { address }), ...(locality && { locality }) },
+        { onConflict: 'merchant_id,name' },
+      )
+      .select('id')
+      .single(),
+  );
+  return { merchantId, storeId: store.id };
+}
+
 /** Already saved receipt with the same seller NIF and document number, if any. */
 export async function findDuplicate(d: { documentId?: string; sellerNif: string | null; docNumber: string | null }) {
   if (!d.sellerNif || !d.docNumber) return null;
@@ -289,26 +328,14 @@ export async function saveDraft(d: Draft, storagePath: string | null, mergeInto?
   }
 
   // 2. merchant (by NIF, else by name) and store
-  let merchantId: string | null = null;
+  const { merchantId, storeId } = await resolvePlace({
+    merchantName: d.merchantName,
+    nif: d.sellerNif,
+    storeName: d.storeName,
+    address: d.storeAddress,
+    locality: d.storeLocality,
+  });
   const name = d.merchantName.trim();
-  if (d.sellerNif || name) {
-    const q = supabase.from('merchants').select('id').limit(1);
-    const found = await must<Row[]>(d.sellerNif ? q.eq('nif', d.sellerNif) : q.is('nif', null).ilike('name', name));
-    merchantId =
-      found[0]?.id ??
-      (await must(supabase.from('merchants').insert({ name: name || `NIF ${d.sellerNif}`, nif: d.sellerNif }).select('id').single())).id;
-  }
-  let storeId: string | null = null;
-  if (merchantId && d.storeName) {
-    const store = await must(
-      supabase
-        .from('stores')
-        .upsert({ merchant_id: merchantId, name: d.storeName, address: d.storeAddress, locality: d.storeLocality }, { onConflict: 'merchant_id,name' })
-        .select('id')
-        .single(),
-    );
-    storeId = store.id;
-  }
 
   // 3. transaction + lines (uncategorised discount lines follow the receipt's main category)
   const main = mainCategory(d.lines, idx);
